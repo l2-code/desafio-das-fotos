@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Testa a API e o painel de ponta a ponta. Precisa de banco VAZIO.
+
+    python3 testes/teste_api.py [URL]     # padrao: http://127.0.0.1:8032/fotos-encontro-2026/
+
+A senha do painel vem de ENCONTRO_ADMIN_SENHA ou de dev/config.php.
+O teste cria participantes e encerra/reabre o jogo. Em producao, rode so antes do
+evento e zere pelo painel logo depois.
+"""
+import http.cookiejar
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+B = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8032/fotos-encontro-2026/').rstrip('/') + '/'
+# O mod_security da HostGator recusa (406) requisicoes sem cara de navegador.
+CABECALHOS = [('User-Agent', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36'),
+              ('Accept', '*/*'), ('Accept-Language', 'pt-BR')]
+
+
+def abridor(*handlers):
+    o = urllib.request.build_opener(*handlers)
+    o.addheaders = CABECALHOS
+    return o
+
+
+def senha_admin():
+    if os.environ.get('ENCONTRO_ADMIN_SENHA'):
+        return os.environ['ENCONTRO_ADMIN_SENHA']
+    cfg = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dev', 'config.php')
+    return re.search(r"'admin_senha'\s*=>\s*'([^']+)'", open(cfg, encoding='utf-8').read()).group(1)
+
+
+web = abridor()
+ok, falhas = 0, []
+
+
+def chk(cond, nome):
+    global ok
+    if cond:
+        ok += 1
+    else:
+        falhas.append(nome)
+        print('FALHOU:', nome)
+
+
+def api(a, body=None):
+    req = urllib.request.Request(B + 'api.php?a=' + a, data=None if body is None else json.dumps(body).encode(),
+                                 method='GET' if body is None else 'POST')
+    try:
+        with web.open(req) as r:
+            return r.status, json.load(r)
+    except urllib.error.HTTPError as e:
+        return e.code, json.load(e)
+
+
+# entrada em duas etapas
+s, r = api('entrar', {'email': ' Ana.Teste@Exemplo.com '}); chk(s == 200 and r == {'novo': True}, 'entrar novo')
+s, r = api('entrar', {'email': 'nao-e-email'}); chk(s == 400 and 'e-mail' in r['error'], 'email invalido')
+s, r = api('cadastrar', {'email': 'ana.teste@exemplo.com', 'nome': 'A', 'cidade': 'pelotas'}); chk(s == 400, 'nome curto')
+s, r = api('cadastrar', {'email': 'ana.teste@exemplo.com', 'nome': 'Ana', 'cidade': 'xx'}); chk(s == 400, 'cidade invalida')
+s, r = api('cadastrar', {'email': 'ana.teste@exemplo.com', 'nome': '  Ana   Teste ', 'cidade': 'pelotas'})
+chk(s == 200 and r['novos'] == 7 and len(r['desafios']) == 7 and r['pontos'] == 0 and r['libera'] == 3, 'cadastro sorteia 7')
+chk(r['participante']['nome'] == 'Ana Teste', 'nome normalizado')
+tok = r['token']
+ids = [d['id'] for d in r['desafios']]
+s, r2 = api('cadastrar', {'email': 'ANA.TESTE@exemplo.com', 'nome': 'Outra', 'cidade': 'sp'})
+chk(s == 200 and r2['token'] == tok and r2['novos'] == 0 and r2['participante']['nome'] == 'Ana Teste',
+    'cadastro repetido devolve o mesmo perfil')
+s, r = api('entrar', {'email': 'ana.teste@exemplo.com'}); chk(s == 200 and r['token'] == tok, 'volta pelo e-mail')
+s, r = api('me', {'token': 'x' * 32}); chk(s == 401, 'token invalido 401')
+
+# desafios
+s, r = api('check', {'token': tok, 'desafio': 999, 'feito': True}); chk(s == 404, 'desafio fora da lista')
+pts = 0
+for d in ids[:6]:
+    s, r = api('check', {'token': tok, 'desafio': d, 'feito': True})
+    pts += next(x['pontos'] for x in r['desafios'] if x['id'] == d)
+chk(r['pontos'] == pts and not r['liberados'], '6 marcados, sem liberar')
+s, r = api('check', {'token': tok, 'desafio': ids[0], 'feito': True}); chk(r['pontos'] == pts, 'marcar de novo nao soma')
+s, r = api('check', {'token': tok, 'desafio': ids[6], 'feito': True})
+chk(len(r['liberados']) == 3 and len(r['desafios']) == 10 and r['libera'] == 0, '7o check libera +3 e conjunto acaba')
+s, r = api('check', {'token': tok, 'desafio': ids[1], 'feito': False})
+chk(not r['liberados'] and len(r['desafios']) == 10, 'desmarcar nao tira liberados')
+
+# ranking
+s, r = api('cadastrar', {'email': 'bia@exemplo.com', 'nome': '<b>Bia</b>', 'cidade': 'sp'})
+api('check', {'token': r['token'], 'desafio': r['desafios'][0]['id'], 'feito': True})
+s, rk = api('ranking')
+chk(s == 200 and len(rk['top']) == 2 and rk['participantes'] == 2 and rk['top'][0]['nome'] == 'Ana Teste', 'ranking ordem')
+chk('email' not in json.dumps(rk) and 'token' not in json.dumps(rk), 'ranking sem email nem token')
+chk(sum(c['pontos'] for c in rk['cidades']) == sum(p['pontos'] for p in rk['top'])
+    and rk['cidades'][0]['cidade'] == 'pelotas', 'cidades somam')
+s, r = api('me'); chk(s == 405, 'me sem POST')
+for f in ('nucleo.php', 'desafios.php'):
+    try:
+        web.open(B + f)
+        chk(False, f + ' bloqueado')
+    except urllib.error.HTTPError as e:
+        chk(e.code == 403, f + ' bloqueado')
+
+# painel
+op = abridor(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+html = op.open(B + 'admin.php', urllib.parse.urlencode({'senha': 'errada'}).encode()).read().decode()
+chk('Senha errada' in html, 'admin senha errada')
+html = op.open(B + 'admin.php', urllib.parse.urlencode({'senha': senha_admin()}).encode()).read().decode()
+chk('ana.teste@exemplo.com' in html and '&lt;b&gt;Bia&lt;/b&gt;' in html, 'admin lista e escapa')
+csrf = re.search(r'name="csrf" value="([^"]+)"', html).group(1)
+op.open(B + 'admin.php', urllib.parse.urlencode({'csrf': csrf, 'acao': 'fechar'}).encode())
+s, r = api('check', {'token': tok, 'desafio': ids[1], 'feito': True}); chk(s == 403, 'encerrado bloqueia check')
+s, rk = api('ranking'); chk(rk['aberto'] is False, 'ranking mostra encerrado')
+op.open(B + 'admin.php', urllib.parse.urlencode({'csrf': 'falso', 'acao': 'abrir'}).encode())
+s, rk = api('ranking'); chk(rk['aberto'] is False, 'csrf falso nao reabre')
+op.open(B + 'admin.php', urllib.parse.urlencode({'csrf': csrf, 'acao': 'abrir'}).encode())
+csv = op.open(B + 'admin.php?csv=1').read().decode('utf-8-sig')
+chk(csv.startswith('posicao;nome;email') and 'Ana Teste' in csv, 'csv')
+
+print(f'{ok} ok, {len(falhas)} falhas')
+sys.exit(1 if falhas else 0)

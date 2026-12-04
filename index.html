@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171b21">
+<title>Desafio das fotos · Encontro L2</title>
+<meta name="description" content="Desafios de fotos do Encontro L2. Cumpra, poste no álbum e suba no ranking da sua cidade.">
+<link rel="preload" href="fonts/NeueMachina-Ultrabold.otf" as="font" type="font/otf" crossorigin>
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+  <section id="welcome" class="welcome hidden" aria-labelledby="w-title">
+    <div class="bracket-bg" aria-hidden="true">&lt;&gt;</div>
+    <img class="logo" src="logo.svg" alt="L2" width="64" height="29">
+    <div class="hero">
+      <span class="live">Encontro L2 · 05/12 · ao vivo</span>
+      <h1 id="w-title">Desafio<br>das <em>fotos.</em></h1>
+      <p class="lead">Cumpra os desafios, poste as fotos no álbum do encontro e marque aqui. Sua cidade sobe no ranking a cada check.</p>
+
+      <form id="f-email" novalidate>
+        <label class="lbl" for="j-email">Qual é o seu e-mail?</label>
+        <input class="field" id="j-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="190" placeholder="voce@exemplo.com" required>
+        <div class="err" id="e-err" role="alert"></div>
+        <button class="btn block" type="submit" id="e-btn">Continuar</button>
+        <p class="legal">Já participou? Use o mesmo e-mail para voltar ao seu perfil, em qualquer celular.</p>
+      </form>
+
+      <form id="f-perfil" class="hidden" novalidate>
+        <p class="ident">Primeira vez com <b id="p-email"></b> <button type="button" class="link-btn" id="p-trocar">trocar</button></p>
+        <label class="lbl" for="j-name">Como a galera te chama?</label>
+        <input class="field" id="j-name" autocomplete="nickname" maxlength="40" placeholder="Seu nome" required>
+        <label class="lbl" id="l-cities">De onde você está participando?</label>
+        <div class="cities" id="j-cities" role="group" aria-labelledby="l-cities"></div>
+        <div class="err" id="j-err" role="alert"></div>
+        <button class="btn block" type="submit" id="j-btn">Começar</button>
+        <p class="legal">Seu nome aparece no ranking; o e-mail, não. As fotos postadas no álbum podem ser usadas pela L2 na cobertura do evento. Os dados deste desafio são apagados depois do encontro.</p>
+      </form>
+    </div>
+  </section>
+
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <img class="logo" src="logo.svg" alt="L2" width="38" height="17">
+      <div><div class="title">L2 Ao Vivo</div><span class="live">desafio das fotos</span></div>
+      <span class="pts-pill"><b id="pts">0</b> pts</span>
+      <nav class="tabbar" aria-label="Navegação" id="tabs">
+        <button data-tab="desafios" aria-current="page">Desafios</button>
+        <button data-tab="ranking">Ranking</button>
+      </nav>
+    </header>
+    <main class="view" id="view"></main>
+    <a class="cam" id="album" href="https://photos.app.goo.gl/Uz1s3aPCuBYN3SEs8" target="_blank" rel="noopener">
+      <span class="circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>Postar no álbum</a>
+  </div>
+
+  <script src="app.js?v=1" defer></script>
+</body>
+</html>

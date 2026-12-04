@@ -1,0 +1,14 @@
+# Fontes licenciadas (Neue Machina, Circular Air Pro): ficam so no servidor
+fonts/
+
+# Dados e senha: nunca no repositorio
+config.php
+!dev/config.exemplo.php
+*.sqlite
+*.sqlite-*
+sessoes/
+.env
+.env.*
+
+.DS_Store
+__pycache__/
