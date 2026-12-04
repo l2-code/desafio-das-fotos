@@ -6,7 +6,7 @@
 //   POST check      {token, desafio, feito} -> {liberados, ...estado}
 //   GET  ranking                            -> {top, cidades, participantes, aberto, album}
 //   GET  feed      ?c=cidade&de=0           -> {itens, mais, album}
-// ranking, feed e me leem o album do Google Fotos depois de responder (no maximo a cada 45 s).
+// ranking, feed e me leem o album do Google Fotos depois de responder (no maximo a cada ALBUM_INTERVALO).
 declare(strict_types=1);
 require __DIR__ . '/nucleo.php';
 

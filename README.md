@@ -21,7 +21,7 @@ apagado do servidor.
    são somados no servidor.
 5. Quem completa todos ganha mais 3 desafios surpresa, até o conjunto acabar.
 6. O ranking mostra as pessoas com mais pontos e a soma de cada sede, e se
-   atualiza sozinho a cada minuto.
+   atualiza sozinho a cada 30 s.
 7. A aba Feed mostra as fotos e vídeos do álbum, dos mais novos para os mais
    antigos, com o nome e a sede de quem postou e filtro por sede. A contagem de
    fotos e vídeos aparece ao lado dos pontos, nos Desafios (da pessoa) e no
@@ -53,7 +53,9 @@ Então o servidor lê a página pública do link de compartilhamento, a mesma qu
 qualquer pessoa com o link vê, e guarda fotos, vídeos e quem postou no banco.
 
 - A leitura acontece depois de responder a `ranking`, `feed` ou `me`, no máximo
-  a cada 45 s, e só um processo lê por vez. Quem fez a requisição não espera:
+  a cada 30 s (`ALBUM_INTERVALO`), e só um processo lê por vez. Como a tela
+  também busca de novo a cada 30 s (`POLL_MS` em `app.js`), uma foto postada
+  aparece em até um minuto. Sem ninguém usando o app, nada é lido. Quem fez a requisição não espera:
   na hospedagem a conexão fecha antes da leitura.
 - A página traz só o primeiro lote do álbum. Com o álbum ordenado por
   "Adicionadas recentemente" (configuração do álbum no Google Fotos), cada

@@ -3,7 +3,7 @@
   "use strict";
   const CIDADES = { pelotas: "Pelotas", poa: "Porto Alegre", sp: "São Paulo", online: "Online" };
   const CHAVE = "l2-encontro-token";
-  const POLL_MS = 60000;
+  const POLL_MS = 30000; // com a leitura do album a cada 30 s no servidor, foto nova aparece em ate 1 min
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const store = {
@@ -261,7 +261,7 @@
       ${lista.length ? `<ol class="rank">${lista.map((p, i) => `<li class="${p.id === meId ? "me" : ""}"><span class="pos">${i + 1}</span>
         <span class="who"><b>${esc(p.nome)}</b><span class="mono">${esc(CIDADES[p.cidade] || p.cidade)} · ${p.feitos} desafio${p.feitos === 1 ? "" : "s"}${p.fotos || p.videos ? ` · ${midia(p.fotos, p.videos)}` : ""}</span></span><span class="score">${p.pontos}</span></li>`).join("")}</ol>`
         : `<div class="empty"><h3>Ninguém pontuou ainda.</h3>Marque o primeiro desafio e apareça aqui.</div>`}
-      <p class="mono" style="text-align:center;margin-top:16px">${r.aberto ? "atualiza a cada minuto" : "desafios encerrados"}</p>`;
+      <p class="mono" style="text-align:center;margin-top:16px">${r.aberto ? "atualiza a cada 30 s" : "desafios encerrados"}</p>`;
     // filtro por cidade: so redesenha, sem ir ao servidor
     $("#r-cities").onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; state.rankCity = b.dataset.c || null; drawRanking(); };
   }
@@ -281,7 +281,7 @@
     f.carregando = false;
     drawFeed();
   }
-  // a cada minuto: poe as novas no topo sem perder o que ja foi carregado
+  // a cada POLL_MS: poe as novas no topo sem perder o que ja foi carregado
   async function novidadesFeed() {
     const f = state.feed;
     if (f.carregando || !f.totais) return loadFeed(true);
@@ -314,7 +314,7 @@
       <div class="tabs-city" id="f-cities"><button data-c="" aria-pressed="${!f.cidade}">Todas</button>
         ${Object.entries(CIDADES).map(([k, n]) => `<button data-c="${k}" aria-pressed="${f.cidade === k}">${n}</button>`).join("")}</div>
       ${corpo}
-      <p class="mono" style="text-align:center;margin-top:16px">fotos do álbum do encontro · atualiza a cada minuto</p>`;
+      <p class="mono" style="text-align:center;margin-top:16px">fotos do álbum do encontro · atualiza a cada 30 s</p>`;
     $("#f-cities").onclick = (e) => {
       const b = e.target.closest("[data-c]"); if (!b) return;
       Object.assign(f, { cidade: b.dataset.c || null, itens: [], mais: false });

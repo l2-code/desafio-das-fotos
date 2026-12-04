@@ -8,7 +8,7 @@
 // Usado por nucleo.php. Nao tem saida propria.
 declare(strict_types=1);
 
-const ALBUM_INTERVALO = 45;    // segundos entre leituras do album
+const ALBUM_INTERVALO = 30;    // segundos entre leituras do album (com POLL_MS de 30 s, foto nova em ate 1 min)
 const VINCULO_MINIMO = 0.72;   // nota minima para ligar um perfil do Google a um cadastro
 const VINCULO_FOLGA = 0.05;    // 2o candidato a menos que isso do 1o: empate, fica sem vinculo
 const NAVEGADOR = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
