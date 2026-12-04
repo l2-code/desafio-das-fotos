@@ -143,7 +143,11 @@ function album_dono(array $e, array $chaves): ?string
     return $achado;
 }
 
-/** Videos trazem um bloco proprio de metadados (chave 76647426 no Google Fotos). */
+/**
+ * Videos trazem um bloco proprio de metadados (chave 76647426: duracao, tamanho). Conferido em
+ * 04/12/2026 com um video real. Live Photos do iPhone trazem outro bloco (146008172, o trecho
+ * em movimento) e contam como foto, que e o que sao.
+ */
 function album_e_video(array $e): bool
 {
     foreach ($e as $k => $v) {

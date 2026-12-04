@@ -233,10 +233,11 @@ para a mesma pessoa poder voltar de outro celular.
 - [x] **Formato das fotos conferido** em 04/12 com duas fotos reais: quem postou
   (`item[6]`), data de entrada no álbum (`item[5]`), tamanho e link lidos certo,
   e o vínculo automático ligou as fotos ao cadastro.
-- [ ] **Vídeo ainda não visto num vídeo real.** O app marca vídeo pela chave
-  `76647426` nos metadados do item. Se um vídeo aparecer como foto no feed, só
-  a separação fotos/vídeos fica errada (o total continua certo): conferir com um
-  vídeo postado e ajustar `album_e_video()` em `album.php`.
+- [x] **Vídeo conferido** em 04/12 com um vídeo real: a chave `76647426` nos
+  metadados marca vídeo. Live Photos do iPhone (chave `146008172`) contam como
+  foto, e uma foto comum de outra conta também saiu certa.
+- [ ] **Tirar as fotos e o vídeo de teste do álbum** antes do evento (somem do app
+  na leitura seguinte).
 - [ ] **Ordem do álbum.** Deixar o álbum em "Adicionadas recentemente" no Google
   Fotos, para a leitura sempre pegar as novas.
 - [ ] **App antigo no ar.** Arquivar a implantação do Apps Script, ou trocar a
