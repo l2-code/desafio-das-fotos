@@ -96,6 +96,18 @@ chk('email' not in json.dumps(rk) and 'token' not in json.dumps(rk), 'ranking se
 chk(sum(c['pontos'] for c in rk['cidades']) == sum(p['pontos'] for p in rk['top'])
     and rk['cidades'][0]['cidade'] == 'pelotas', 'cidades somam')
 s, r = api('me'); chk(s == 405, 'me sem POST')
+
+# album: feed e contagens (o conteudo depende do album lido; aqui so o formato)
+chk(set(rk['album']) >= {'fotos', 'videos', 'sem_vinculo'} and {'fotos', 'videos'} <= set(rk['cidades'][0]), 'ranking traz fotos e videos')
+s, fd = api('feed'); chk(s == 200 and isinstance(fd['itens'], list) and isinstance(fd['mais'], bool) and 'fotos' in fd['album'], 'feed responde')
+s, fd = api('feed&c=xx&de=-5'); chk(s == 200, 'feed ignora filtro invalido')
+s, r = api('me', {'token': tok}); chk(s == 200 and set(r['midias']) == {'fotos', 'videos'}, 'me traz fotos e videos da pessoa')
+s, r = api('feed', {}); chk(s == 200, 'feed aceita POST tambem')
+try:
+    web.open(B + 'album.php')
+    chk(False, 'album.php bloqueado')
+except urllib.error.HTTPError as e:
+    chk(e.code == 403, 'album.php bloqueado')
 for f in ('nucleo.php', 'desafios.php'):
     try:
         web.open(B + f)

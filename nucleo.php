@@ -8,6 +8,8 @@ const SORTEIO_INICIAL = 7;  // desafios sorteados no cadastro
 const LIBERA_MAIS = 3;      // liberados quando todos os atuais estiverem feitos
 const ALBUM_URL = 'https://photos.app.goo.gl/Uz1s3aPCuBYN3SEs8';
 
+require_once __DIR__ . '/album.php';
+
 // ---------------------------------------------------------------- dados
 
 /** Pasta dos dados, fora do public_html (/home/<conta>/encontro2026_dados). */
@@ -48,7 +50,8 @@ function db(): PDO
     $db->exec('PRAGMA foreign_keys = ON');
     // Journal padrao (sem WAL): funciona em qualquer disco da hospedagem, e as
     // escritas sao pequenas. A criacao fica travada para varios acessos simultaneos.
-    if ((int) $db->query('PRAGMA user_version')->fetchColumn() === 0) {
+    $versao = (int) $db->query('PRAGMA user_version')->fetchColumn();
+    if ($versao < 1) {
         // SQL compativel com SQLite antigo (sem UPSERT, sem RETURNING).
         transacao($db, fn () => $db->exec("
             CREATE TABLE IF NOT EXISTS participantes (
@@ -77,6 +80,37 @@ function db(): PDO
             );
             CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
             PRAGMA user_version = 1;
+        "));
+    }
+    if ($versao < 2) {
+        // album do Google Fotos: quem postou, o que postou e a qual cadastro cada perfil foi ligado
+        transacao($db, fn () => $db->exec("
+            CREATE TABLE IF NOT EXISTS album_pessoas (
+                id     TEXT PRIMARY KEY,
+                nome   TEXT NOT NULL,
+                curto  TEXT NOT NULL DEFAULT '',
+                avatar TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS album_itens (
+                id           TEXT PRIMARY KEY,
+                contribuidor TEXT,
+                url          TEXT NOT NULL,
+                largura      INTEGER NOT NULL DEFAULT 0,
+                altura       INTEGER NOT NULL DEFAULT 0,
+                video        INTEGER NOT NULL DEFAULT 0,
+                tirada_em    INTEGER NOT NULL DEFAULT 0,
+                adicionado_em INTEGER NOT NULL DEFAULT 0,
+                visto_em     INTEGER NOT NULL,
+                lido_em      INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS album_itens_ordem ON album_itens (adicionado_em DESC, visto_em DESC);
+            CREATE TABLE IF NOT EXISTS vinculos (
+                contribuidor    TEXT PRIMARY KEY,
+                participante_id TEXT REFERENCES participantes(id) ON DELETE CASCADE,
+                nota            REAL NOT NULL DEFAULT 0,
+                manual          INTEGER NOT NULL DEFAULT 0
+            );
+            PRAGMA user_version = 2;
         "));
     }
     sincronizar_desafios($db);
@@ -145,7 +179,36 @@ function responder(array $dados, int $status = 200): never
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
     echo json_encode($dados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    depois_de_responder();
     exit;
+}
+
+/** Guarda $fn para rodar depois que a resposta sair; sem $fn, roda o que foi guardado. */
+function depois_de_responder(?callable $fn = null): void
+{
+    static $fila = [];
+    if ($fn) {
+        $fila[] = $fn;
+        return;
+    }
+    if (!$fila) {
+        return;
+    }
+    // fecha a conexao para quem pediu nao esperar a leitura do album
+    ignore_user_abort(true);
+    if (function_exists('litespeed_finish_request')) {
+        litespeed_finish_request();
+    } elseif (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    }
+    foreach ($fila as $f) {
+        try {
+            $f();
+        } catch (Throwable $e) {
+            error_log('[encontro2026] depois: ' . $e->getMessage());
+        }
+    }
+    $fila = [];
 }
 
 function erro(string $msg, int $status = 400): never
@@ -276,6 +339,7 @@ function estado(PDO $db, array $p): array
         'libera' => min(LIBERA_MAIS, (int) $st->fetchColumn()),
         'aberto' => aberto($db),
         'album' => ALBUM_URL,
+        'midias' => midias_por_participante($db, $p['id'])[$p['id']] ?? ['fotos' => 0, 'videos' => 0],
     ];
 }
 
@@ -292,12 +356,15 @@ function placar(PDO $db, bool $com_email = false): array
         GROUP BY p.id")->fetchAll();
     // empate: quem chegou primeiro na pontuacao fica na frente
     usort($rows, fn ($a, $b) => ((int) $b['pontos'] <=> (int) $a['pontos']) ?: strcmp($a['ultimo'], $b['ultimo']));
+    $midias = midias_por_participante($db);
     return array_map(fn ($r) => [
         'id' => $r['id'],
         'nome' => $r['nome'],
         'cidade' => $r['cidade'],
         'pontos' => (int) $r['pontos'],
         'feitos' => (int) $r['feitos'],
+        'fotos' => $midias[$r['id']]['fotos'] ?? 0,
+        'videos' => $midias[$r['id']]['videos'] ?? 0,
     ] + ($com_email ? ['email' => $r['email'], 'criado_em' => $r['criado_em']] : []), $rows);
 }
 
@@ -306,10 +373,14 @@ function ranking(PDO $db): array
     $todos = placar($db);
     $cidades = [];
     foreach (CIDADES as $k => $_) {
-        $cidades[$k] = ['cidade' => $k, 'pontos' => 0, 'jogadores' => 0];
+        $cidades[$k] = ['cidade' => $k, 'pontos' => 0, 'jogadores' => 0, 'fotos' => 0, 'videos' => 0];
     }
     $top = [];
     foreach ($todos as $p) {
+        if (isset($cidades[$p['cidade']])) {
+            $cidades[$p['cidade']]['fotos'] += $p['fotos'];
+            $cidades[$p['cidade']]['videos'] += $p['videos'];
+        }
         if ($p['pontos'] <= 0) {
             continue;
         }
@@ -321,5 +392,5 @@ function ranking(PDO $db): array
     }
     $cidades = array_values($cidades);
     usort($cidades, fn ($a, $b) => $b['pontos'] <=> $a['pontos']);
-    return ['top' => $top, 'cidades' => $cidades, 'participantes' => count($todos), 'aberto' => aberto($db)];
+    return ['top' => $top, 'cidades' => $cidades, 'participantes' => count($todos), 'aberto' => aberto($db), 'album' => album_totais($db)];
 }

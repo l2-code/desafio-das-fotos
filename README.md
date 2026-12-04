@@ -3,7 +3,9 @@
 Web app da gincana de fotos do Encontro L2 de 05/12/2026, que acontece ao mesmo
 tempo em Pelotas, Porto Alegre, São Paulo e online. Cada pessoa entra com o
 e-mail, recebe desafios sorteados, posta as fotos no álbum compartilhado do
-Google Fotos, marca o que já fez e acompanha o ranking de pessoas e de sedes.
+Google Fotos, marca o que já fez e acompanha o ranking de pessoas e de sedes. A
+aba Feed mostra o que foi postado no álbum, e cada pessoa e cada sede vê quantas
+fotos e vídeos postou.
 
 No ar em https://l2code.com.br/fotos-encontro-2026/ (o endereço do QR code do
 panfleto). O app é temporário: depois do evento o ranking é exportado e tudo é
@@ -20,6 +22,10 @@ apagado do servidor.
 5. Quem completa todos ganha mais 3 desafios surpresa, até o conjunto acabar.
 6. O ranking mostra as pessoas com mais pontos e a soma de cada sede, e se
    atualiza sozinho a cada minuto.
+7. A aba Feed mostra as fotos e vídeos do álbum, dos mais novos para os mais
+   antigos, com o nome e a sede de quem postou e filtro por sede. A contagem de
+   fotos e vídeos aparece ao lado dos pontos, nos Desafios (da pessoa) e no
+   Ranking (por sede). Ela é um indicador: não vale pontos.
 
 O e-mail é a chave do perfil: entrar com o mesmo e-mail em outro celular abre o
 mesmo perfil. Não há senha nem confirmação do e-mail, de propósito: é um evento
@@ -40,6 +46,41 @@ banco externo nem serviço pago.
 - A tela marca o desafio na hora e confirma com o servidor em seguida; se der
   erro, avisa e volta ao que está gravado no servidor.
 
+## Feed do álbum
+
+A API oficial do Google Fotos não lê mais álbuns criados fora do próprio app.
+Então o servidor lê a página pública do link de compartilhamento, a mesma que
+qualquer pessoa com o link vê, e guarda fotos, vídeos e quem postou no banco.
+
+- A leitura acontece depois de responder a `ranking`, `feed` ou `me`, no máximo
+  a cada 45 s, e só um processo lê por vez. Quem fez a requisição não espera:
+  na hospedagem a conexão fecha antes da leitura.
+- A página traz só o primeiro lote do álbum. Com o álbum ordenado por
+  "Adicionadas recentemente" (configuração do álbum no Google Fotos), cada
+  leitura pega as novas e o banco guarda tudo o que já viu. Quando a página traz
+  o álbum inteiro, o que foi apagado no álbum também sai do banco.
+- O feed segue a ordem em que as fotos entraram no álbum, não a data em que
+  foram tiradas: uma foto antiga postada agora aparece no topo.
+- Se a leitura falhar (Google fora, página com outro formato), o erro aparece no
+  painel e o resto do app segue igual, com o que já foi lido.
+
+**Quem postou.** O álbum mostra o nome e a foto do perfil do Google de quem
+postou, nunca o e-mail. O servidor liga cada perfil do Google ao cadastro mais
+parecido, comparando:
+
+- o nome do Google com o nome do cadastro, sem acentos, aceitando apelido pelo
+  começo do nome (Leo e Leonardo, Gabi e Gabriela) e erro de digitação (Luis e
+  Luiz);
+- o nome do Google com o e-mail (`leroi.oliveira`, `loliveira`,
+  `leroioliveira90`). Um e-mail que começa pelo mesmo nome mas segue com outro
+  sobrenome (`ana.souza` contra "Ana Beatriz") derruba a nota.
+
+O vínculo exige nota mínima de 72%, e cada cadastro fica com o perfil que mais
+se parece com ele. Empate entre dois cadastros fica sem vínculo. Os vínculos são
+refeitos a cada leitura e a cada cadastro novo (quem já tinha postado vê as
+fotos contadas logo depois de se cadastrar). No painel dá para ligar um perfil
+à mão, marcar "ninguém" ou voltar ao automático; o manual sempre vale.
+
 ## Arquivos
 
 | Arquivo | Papel |
@@ -47,26 +88,28 @@ banco externo nem serviço pago.
 | `index.html`, `app.css`, `app.js` | A tela: entrada em 2 etapas, desafios e ranking |
 | `api.php` | API em JSON (tabela abaixo) |
 | `nucleo.php` | Regras do jogo, banco, sorteio e ranking. Constantes no topo: `SORTEIO_INICIAL`, `LIBERA_MAIS`, `ALBUM_URL`, sedes |
+| `album.php` | Leitura do álbum, vínculo perfil do Google → cadastro, contagens e feed. Constantes: `ALBUM_INTERVALO`, `VINCULO_MINIMO` |
 | `desafios.php` | O conjunto de desafios (id, emoji, título, descrição, pontos) |
 | `admin.php` | Painel da organização |
-| `.htaccess` | Bloqueia `nucleo.php` e `desafios.php` e define o cache |
+| `.htaccess` | Bloqueia `nucleo.php`, `desafios.php` e `album.php` e define o cache |
 | `logo.svg` | Logo da L2 |
 | `dev/` | Para rodar localmente: `rodar.sh`, `router.php`, `config.exemplo.php` |
-| `testes/` | `teste_api.py` (ponta a ponta) e `carga.py` (60 pessoas ao mesmo tempo) |
+| `testes/` | `teste_api.py` (ponta a ponta), `carga.py` (60 pessoas ao mesmo tempo), `teste_album.php` (vínculo, contagens e feed) e `album_exemplo.php` (álbum falso no formato do Google) |
 | `deploy/publicar.py` | Envio por FTPS e comparação com o servidor |
 
 ## API
 
-`api.php?a=<ação>`. Fora `ranking`, tudo é POST com corpo JSON. Erros voltam
+`api.php?a=<ação>`. Fora `ranking` e `feed`, tudo é POST com corpo JSON. Erros voltam
 como `{"error": "mensagem"}` com o status HTTP correspondente.
 
 | Ação | Corpo | Resposta |
 |---|---|---|
 | `entrar` | `{email}` | `{novo: true}` se o e-mail não existe; senão o token e o estado |
 | `cadastrar` | `{email, nome, cidade}` | Token, quantos desafios foram sorteados e o estado. Repetir com o mesmo e-mail devolve o perfil que já existe |
-| `me` | `{token}` | Estado: participante, pontos, desafios, quantos faltam liberar, se o jogo está aberto e o link do álbum |
+| `me` | `{token}` | Estado: participante, pontos, desafios, quantos faltam liberar, se o jogo está aberto, o link do álbum e as fotos e vídeos da pessoa |
 | `check` | `{token, desafio, feito}` | Estado e os desafios liberados agora. 403 com o jogo encerrado, 404 se o desafio não é da pessoa |
-| `ranking` (GET) | | Top de pessoas, pontos por sede, total de participantes e se está aberto |
+| `ranking` (GET) | | Top de pessoas, pontos, fotos e vídeos por sede, total de participantes, se está aberto e os totais do álbum |
+| `feed` (GET) | `?c=<sede>&de=<n>` | 48 itens a partir do `de`: imagem, se é vídeo, autor, sede e link no Google Fotos; `mais` se há outra página |
 
 O token (32 caracteres hexadecimais) fica no `localStorage` do celular. Um
 token que não existe mais (banco zerado) devolve 401, e a tela volta para a
@@ -77,7 +120,9 @@ entrada.
 Pasta fora do site: `/home/<conta>/encontro2026_dados/`. Para usar outra, defina
 a variável de ambiente `ENCONTRO_DADOS`. Ela guarda:
 
-- `encontro.sqlite`: tabelas `participantes`, `desafios`, `sorteados` e `config`.
+- `encontro.sqlite`: tabelas `participantes`, `desafios`, `sorteados` e `config`;
+  do álbum, `album_pessoas`, `album_itens` e `vinculos`. Um banco da versão
+  anterior ganha as tabelas novas sozinho.
 - `config.php`: `['admin_senha' => '...']`. Sem ele o painel fica desligado.
 - `sessoes/`: sessões do painel.
 
@@ -88,7 +133,12 @@ com os e-mails. Ações:
 
 - abrir ou encerrar o jogo (encerrado, ninguém marca mais nada);
 - baixar o CSV, separado por `;` e com BOM para abrir direto no Excel;
-- zerar tudo, digitando `ZERAR` para confirmar.
+- zerar tudo, digitando `ZERAR` para confirmar (o que veio do álbum fica);
+- ler o álbum na hora e ver a última leitura e a última falha;
+- ver cada perfil do Google com as fotos e vídeos dele, o cadastro ligado e a
+  nota, e corrigir o vínculo.
+
+O CSV também traz as fotos e vídeos de cada pessoa.
 
 ## Rodar localmente
 
@@ -112,6 +162,13 @@ abaixo); para usá-las localmente, aponte `FONTES_DIR` para a pasta com os `.otf
 FONTES_DIR=/caminho/das/fontes sh dev/rodar.sh
 ```
 
+Para ver o feed com conteúdo sem depender do Google, use o álbum de exemplo
+(as imagens são quadrados numerados desenhados pelo servidor local):
+
+```bash
+ALBUM_EXEMPLO=1 sh dev/rodar.sh
+```
+
 Com o servidor rodando e o banco vazio:
 
 ```bash
@@ -120,6 +177,12 @@ python3 testes/teste_api.py
 
 ```bash
 python3 testes/carga.py
+```
+
+Os testes do álbum rodam sem servidor, com banco temporário:
+
+```bash
+docker run --rm -v "$PWD:/app:ro" php:8.2-cli php /app/testes/teste_album.php
 ```
 
 `teste_api.py` também aceita a URL de produção como argumento. Ele cria
@@ -167,6 +230,15 @@ para a mesma pessoa poder voltar de outro celular.
   que apareciam no app antigo; a lista inteira está no Apps Script. Com 10,
   todo mundo termina com os mesmos (7 sorteados e 3 liberados). Para completar,
   acrescente linhas com ids novos e reenvie só `desafios.php`.
+- [x] **Formato das fotos conferido** em 04/12 com duas fotos reais: quem postou
+  (`item[6]`), data de entrada no álbum (`item[5]`), tamanho e link lidos certo,
+  e o vínculo automático ligou as fotos ao cadastro.
+- [ ] **Vídeo ainda não visto num vídeo real.** O app marca vídeo pela chave
+  `76647426` nos metadados do item. Se um vídeo aparecer como foto no feed, só
+  a separação fotos/vídeos fica errada (o total continua certo): conferir com um
+  vídeo postado e ajustar `album_e_video()` em `album.php`.
+- [ ] **Ordem do álbum.** Deixar o álbum em "Adicionadas recentemente" no Google
+  Fotos, para a leitura sempre pegar as novas.
 - [ ] **App antigo no ar.** Arquivar a implantação do Apps Script, ou trocar a
   página dele por um link para cá, para ninguém pontuar no lugar errado.
 

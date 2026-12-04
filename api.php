@@ -4,7 +4,9 @@
 //   POST cadastrar  {email, nome, cidade}   -> {token, novos, ...estado}
 //   POST me         {token}                 -> estado
 //   POST check      {token, desafio, feito} -> {liberados, ...estado}
-//   GET  ranking                            -> {top, cidades, participantes, aberto}
+//   GET  ranking                            -> {top, cidades, participantes, aberto, album}
+//   GET  feed      ?c=cidade&de=0           -> {itens, mais, album}
+// ranking, feed e me leem o album do Google Fotos depois de responder (no maximo a cada 45 s).
 declare(strict_types=1);
 require __DIR__ . '/nucleo.php';
 
@@ -12,14 +14,22 @@ try {
     $db = db();
     $a = (string) ($_GET['a'] ?? '');
     $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
-    if ($a !== 'ranking' && !$post) {
+    if (!in_array($a, ['ranking', 'feed'], true) && !$post) {
         erro('Use POST.', 405);
     }
     $in = $post ? entrada() : [];
+    if (in_array($a, ['ranking', 'feed', 'me'], true)) {
+        depois_de_responder(fn () => album_sincronizar($db));
+    }
 
     switch ($a) {
         case 'ranking':
             responder(ranking($db));
+
+        case 'feed':
+            $c = (string) ($_GET['c'] ?? '');
+            $de = max(0, (int) ($_GET['de'] ?? 0));
+            responder(feed($db, isset(CIDADES[$c]) ? $c : null, $de, 48) + ['album' => album_totais($db)]);
 
         case 'entrar':
             $p = buscar_por_email($db, email_valido($in['email'] ?? ''));
@@ -46,6 +56,10 @@ try {
                 $novos = count(sortear($db, $p['id'], SORTEIO_INICIAL, 1));
                 return $p;
             });
+            if ($novos) {
+                // quem ja postou no album passa a contar na hora, sem esperar a proxima leitura (~0,1 s)
+                vincular($db);
+            }
             responder(['token' => $p['token'], 'novos' => $novos] + estado($db, $p));
 
         case 'me':

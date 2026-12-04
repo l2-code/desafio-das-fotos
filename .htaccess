@@ -2,7 +2,7 @@
 DirectoryIndex index.html
 
 # nucleo e lista de desafios so sao lidos pelo PHP, nunca direto
-<FilesMatch "^(nucleo|desafios)\.php$">
+<FilesMatch "^(nucleo|desafios|album)\.php$">
   Require all denied
 </FilesMatch>
 

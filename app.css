@@ -65,7 +65,7 @@ label.lbl { display: block; margin: 18px 0 8px; font-size: 14px; color: var(--bo
 @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .25 } }
 .pts-pill { margin-left: auto; padding: 6px 12px; border-radius: 999px; background: var(--panel); font-family: var(--mono); font-size: 13px; }
 .pts-pill b { color: var(--teal); font-weight: 700; }
-.tabbar { flex-basis: 100%; display: grid; grid-template-columns: repeat(2, 1fr); margin: 0 -16px; }
+.tabbar { flex-basis: 100%; display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 -16px; }
 .tabbar button { padding: 10px 0 11px; color: var(--muted); font-size: 15px; font-weight: 700; border-bottom: 2px solid transparent; }
 .tabbar button[aria-current="page"] { color: var(--text); border-bottom-color: var(--teal); }
 
@@ -118,6 +118,29 @@ ol.rank { padding: 0; margin: 0; display: grid; gap: 6px; }
 .rank .who { min-width: 0; }
 .rank .who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank .score { font-family: var(--display); font-weight: 800; }
+
+/* seus numeros (desafios) */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.stats div { background: var(--panel); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.stats b { display: block; font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1.1; }
+.stats div:first-child b { color: var(--teal); }
+.stats .mono { font-size: 10px; }
+.stats-nota { font-size: 12px; color: var(--muted); margin: -6px 0 14px; }
+.city-card .midia { display: block; margin-top: 2px; }
+
+/* feed do album */
+.feed { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 -12px 14px; }
+@media (min-width: 600px) { .feed { margin: 0 0 14px; } }
+.tile { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--panel); border-radius: 4px; }
+.tile img { width: 100%; height: 100%; object-fit: cover; }
+.play { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff;
+  font-size: 11px; display: grid; place-items: center; }
+.tile .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 6px 5px; font-size: 11px; text-align: left; color: #fff;
+  background: linear-gradient(transparent, rgba(0,0,0,.75)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .cap .dot { width: 6px; height: 6px; margin-right: 4px; vertical-align: 1px; }
+.media { position: relative; margin: 12px 0 14px; border-radius: 12px; overflow: hidden; background: var(--panel); }
+.media img { width: 100%; max-height: 62dvh; object-fit: contain; }
+.media .play { width: 56px; height: 56px; font-size: 22px; top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); }
 
 /* botao do album, folha e aviso */
 .cam { display: inline-flex; align-items: center; gap: 10px; position: fixed; left: 16px; bottom: calc(16px + var(--safe-b)); z-index: 40; padding: 0 22px 0 8px; height: 60px;

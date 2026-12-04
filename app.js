@@ -11,7 +11,13 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch {} },
     del(k) { try { localStorage.removeItem(k); } catch {} },
   };
-  const state = { token: store.get(CHAVE), tab: "desafios", view: null, ranking: null, rankCity: null, busy: new Set(), seq: 0, fresh: [], timer: null };
+  const state = { token: store.get(CHAVE), tab: "desafios", view: null, ranking: null, rankCity: null, busy: new Set(), seq: 0, fresh: [], timer: null,
+    feed: { itens: [], mais: false, cidade: null, carregando: false, totais: null, erro: null } };
+  const ABAS = ["desafios", "feed", "ranking"];
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const midia = (f, v) => `${plural(f, "foto", "fotos")} · ${plural(v, "vídeo", "vídeos")}`;
+  // tamanho das imagens do Google Fotos vai no fim da URL; "-c" corta quadrado
+  const img = (url, px, quadrado) => `${url}=w${px}-h${px}${quadrado ? "-c" : ""}`;
   const checkSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>`;
 
   // ---------- servidor ----------
@@ -122,7 +128,7 @@
   function startApp() {
     $("#welcome").classList.add("hidden"); $("#app").classList.remove("hidden");
     $("#tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) go(b.dataset.tab); };
-    go(location.hash === "#ranking" ? "ranking" : "desafios");
+    go(ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "desafios");
     if (!state.timer) state.timer = setInterval(poll, POLL_MS);
   }
   function go(tab) {
@@ -130,14 +136,18 @@
     history.replaceState(null, "", `${location.pathname}${location.search}#${tab}`);
     document.querySelectorAll("#tabs [data-tab]").forEach((b) => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
     window.scrollTo({ top: 0 });
-    if (tab === "ranking") { drawRanking(); loadRanking(); } else viewTasks();
+    if (tab === "ranking") { drawRanking(); loadRanking(); }
+    else if (tab === "feed") { drawFeed(); loadFeed(true); }
+    else viewTasks();
   }
   async function refresh() { apply(await api("me", { token: state.token })); }
   async function poll() {
     if (document.hidden || !state.token || state.busy.size) return;
     try {
       await refresh();
-      if (state.tab === "ranking") await loadRanking(); else viewTasks();
+      if (state.tab === "ranking") await loadRanking();
+      else if (state.tab === "feed") await novidadesFeed();
+      else viewTasks();
     } catch (e) { if (e.code === 401) logout(); }
   }
   // volta do album (outra aba/app): atualiza na hora
@@ -156,6 +166,7 @@
     const list = v.desafios, feitos = list.filter((c) => c.feito).length, pend = list.length - feitos;
     const cidade = CIDADES[v.participante.cidade] || v.participante.cidade;
     const sorted = [...list].sort((a, b) => a.feito - b.feito);
+    const m = v.midias || { fotos: 0, videos: 0 };
     let linha;
     if (!v.aberto) linha = "";
     else if (pend > 0 && v.libera > 0) linha = `Faltam ${pend} para liberar +${v.libera} desafios`;
@@ -163,6 +174,10 @@
     else linha = "Todos os desafios já foram liberados.";
     el.innerHTML = `
       <div class="section-head"><h2>Seus desafios</h2><span class="mono">${feitos}/${list.length} feitos</span></div>
+      <div class="stats"><div><b>${v.pontos}</b><span class="mono">pontos</span></div>
+        <div><b>${m.fotos}</b><span class="mono">${m.fotos === 1 ? "foto" : "fotos"}</span></div>
+        <div><b>${m.videos}</b><span class="mono">${m.videos === 1 ? "vídeo" : "vídeos"}</span></div></div>
+      ${m.fotos + m.videos === 0 ? `<p class="stats-nota">As fotos e vídeos que você postar no álbum contam aqui em até um minuto, pelo seu nome na conta Google.</p>` : ""}
       ${v.aberto
         ? `<div class="how"><b>Como funciona:</b> tire a foto, poste no álbum do encontro (botão verde) e marque o desafio aqui. Cada check vale pontos para você e para ${esc(cidade)}.</div>`
         : `<div class="how closed"><b>Desafios encerrados.</b> Valeu por participar! Confira o resultado na aba Ranking.</div>`}
@@ -238,22 +253,91 @@
     el.innerHTML = `
       <div class="section-head"><h2>${r.aberto ? "Ranking" : "Ranking final"}</h2><span class="mono">${r.participantes} participante${r.participantes === 1 ? "" : "s"}</span></div>
       <p class="mono" style="margin:0 0 10px">Disputa das cidades</p>
-      <div class="cities-board">${Object.keys(CIDADES).map((k) => { const c = cmap[k] || { pontos: 0, jogadores: 0 };
+      <div class="cities-board">${Object.keys(CIDADES).map((k) => { const c = cmap[k] || { pontos: 0, jogadores: 0, fotos: 0, videos: 0 };
         return `<div class="city-card c-${k} ${lider === k ? "lead" : ""}"><span class="chip"><span class="dot"></span>${CIDADES[k]}</span>
-          <div class="n">${c.pontos}</div><span class="mono">${c.jogadores} pontuando</span><span class="bar" style="width:${(c.pontos / max) * 100}%"></span></div>`; }).join("")}</div>
+          <div class="n">${c.pontos}</div><span class="mono">${c.jogadores} pontuando</span><span class="mono midia">${midia(c.fotos || 0, c.videos || 0)}</span><span class="bar" style="width:${(c.pontos / max) * 100}%"></span></div>`; }).join("")}</div>
       <div class="tabs-city" id="r-cities"><button data-c="" aria-pressed="${!state.rankCity}">Geral</button>
         ${Object.entries(CIDADES).map(([k, n]) => `<button data-c="${k}" aria-pressed="${state.rankCity === k}">${n}</button>`).join("")}</div>
       ${lista.length ? `<ol class="rank">${lista.map((p, i) => `<li class="${p.id === meId ? "me" : ""}"><span class="pos">${i + 1}</span>
-        <span class="who"><b>${esc(p.nome)}</b><span class="mono">${esc(CIDADES[p.cidade] || p.cidade)} · ${p.feitos} desafio${p.feitos === 1 ? "" : "s"}</span></span><span class="score">${p.pontos}</span></li>`).join("")}</ol>`
+        <span class="who"><b>${esc(p.nome)}</b><span class="mono">${esc(CIDADES[p.cidade] || p.cidade)} · ${p.feitos} desafio${p.feitos === 1 ? "" : "s"}${p.fotos || p.videos ? ` · ${midia(p.fotos, p.videos)}` : ""}</span></span><span class="score">${p.pontos}</span></li>`).join("")}</ol>`
         : `<div class="empty"><h3>Ninguém pontuou ainda.</h3>Marque o primeiro desafio e apareça aqui.</div>`}
       <p class="mono" style="text-align:center;margin-top:16px">${r.aberto ? "atualiza a cada minuto" : "desafios encerrados"}</p>`;
     // filtro por cidade: so redesenha, sem ir ao servidor
     $("#r-cities").onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; state.rankCity = b.dataset.c || null; drawRanking(); };
   }
 
+  // ---------- feed do album ----------
+  async function loadFeed(reset) {
+    const f = state.feed;
+    if (f.carregando) return;
+    f.carregando = true;
+    if (!reset) drawFeed();
+    try {
+      const r = await api(`feed&c=${f.cidade || ""}&de=${reset ? 0 : f.itens.length}`);
+      const vistos = new Set(reset ? [] : f.itens.map((x) => x.id));
+      f.itens = reset ? r.itens : f.itens.concat(r.itens.filter((x) => !vistos.has(x.id)));
+      Object.assign(f, { mais: r.mais, totais: r.album, erro: null });
+    } catch (e) { f.erro = e.message; }
+    f.carregando = false;
+    drawFeed();
+  }
+  // a cada minuto: poe as novas no topo sem perder o que ja foi carregado
+  async function novidadesFeed() {
+    const f = state.feed;
+    if (f.carregando || !f.totais) return loadFeed(true);
+    const r = await api(`feed&c=${f.cidade || ""}&de=0`);
+    const vistos = new Set(f.itens.map((x) => x.id));
+    const novas = r.itens.filter((x) => !vistos.has(x.id));
+    const mudou = novas.length || r.album.fotos !== f.totais.fotos || r.album.videos !== f.totais.videos;
+    f.itens = novas.concat(f.itens); f.totais = r.album;
+    if (mudou) drawFeed();
+  }
+  function drawFeed() {
+    if (state.tab !== "feed") return;
+    const el = $("#view"), f = state.feed, t = f.totais;
+    let corpo;
+    if (f.itens.length) {
+      corpo = `<div class="feed">${f.itens.map((x, i) => `<button class="tile" data-i="${i}" aria-label="${x.video ? "Vídeo" : "Foto"}${x.autor ? ` de ${esc(x.autor)}` : ""}">
+          <img src="${esc(img(x.url, 400, true))}" alt="" loading="lazy" referrerpolicy="no-referrer">
+          ${x.video ? `<span class="play" aria-hidden="true">▶</span>` : ""}
+          ${x.autor ? `<span class="cap">${x.cidade ? `<span class="dot c-${x.cidade}"></span>` : ""}${esc(x.autor)}</span>` : ""}</button>`).join("")}</div>
+        ${f.mais ? `<button class="btn ghost block" id="f-mais" ${f.carregando ? "disabled" : ""}>${f.carregando ? "Carregando…" : "Ver mais"}</button>` : ""}`;
+    } else if (f.erro && !f.carregando) {
+      corpo = `<div class="empty">${esc(f.erro)}<br><button class="btn ghost" id="f-again">Tentar de novo</button></div>`;
+    } else if (f.carregando || !t) {
+      corpo = `<div class="empty">Carregando…</div>`;
+    } else {
+      corpo = `<div class="empty"><h3>${f.cidade ? "Nada dessa sede ainda." : "O álbum está vazio."}</h3>Poste no álbum (botão verde) e a foto aparece aqui em até um minuto.</div>`;
+    }
+    el.innerHTML = `
+      <div class="section-head"><h2>Feed</h2><span class="mono">${t ? midia(t.fotos, t.videos) : ""}</span></div>
+      <div class="tabs-city" id="f-cities"><button data-c="" aria-pressed="${!f.cidade}">Todas</button>
+        ${Object.entries(CIDADES).map(([k, n]) => `<button data-c="${k}" aria-pressed="${f.cidade === k}">${n}</button>`).join("")}</div>
+      ${corpo}
+      <p class="mono" style="text-align:center;margin-top:16px">fotos do álbum do encontro · atualiza a cada minuto</p>`;
+    $("#f-cities").onclick = (e) => {
+      const b = e.target.closest("[data-c]"); if (!b) return;
+      Object.assign(f, { cidade: b.dataset.c || null, itens: [], mais: false });
+      loadFeed(true); drawFeed();
+    };
+    const mais = $("#f-mais"); if (mais) mais.onclick = () => loadFeed(false);
+    const again = $("#f-again"); if (again) again.onclick = () => loadFeed(true);
+    const grade = el.querySelector(".feed");
+    if (grade) grade.onclick = (e) => { const b = e.target.closest(".tile"); if (b) abrirItem(f.itens[Number(b.dataset.i)]); };
+  }
+  function abrirItem(x) {
+    if (!x) return;
+    const quem = x.autor ? `${esc(x.autor)}${x.cidade ? ` · ${esc(CIDADES[x.cidade] || x.cidade)}` : ""}` : "Álbum do encontro";
+    sheet(`
+      <span class="kind">${x.video ? "vídeo" : "foto"}</span>
+      <h2>${quem}</h2>
+      <div class="media"><img src="${esc(img(x.url, 1200, false))}" alt="" referrerpolicy="no-referrer">${x.video ? `<span class="play" aria-hidden="true">▶</span>` : ""}</div>
+      <a class="btn block" href="${esc(x.link)}" target="_blank" rel="noopener">${x.video ? "Assistir no Google Fotos" : "Abrir no Google Fotos"}</a>`);
+  }
+
   // ---------- inicio ----------
   async function boot() {
-    try { await retry(refresh, 2); if (state.tab === "ranking") drawRanking(); else viewTasks(); }
+    try { await retry(refresh, 2); if (state.tab === "ranking") drawRanking(); else if (state.tab === "feed") drawFeed(); else viewTasks(); }
     catch (e) { if (e.code === 401) logout(); else if (state.tab === "desafios") falhaInicial(e.message); }
   }
   if (state.token) { startApp(); boot(); } else renderWelcome();

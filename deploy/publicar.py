@@ -21,7 +21,7 @@ import sys
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Ordem de envio: backend e estaticos primeiro, index.html por ultimo.
-ARQUIVOS = ['desafios.php', 'nucleo.php', 'api.php', 'admin.php', 'app.css', 'app.js', '.htaccess', 'logo.svg', 'index.html']
+ARQUIVOS = ['desafios.php', 'album.php', 'nucleo.php', 'api.php', 'admin.php', 'app.css', 'app.js', '.htaccess', 'logo.svg', 'index.html']
 PASTA_SITE = 'fotos-encontro-2026'
 PASTA_DADOS = '/encontro2026_dados'
 
