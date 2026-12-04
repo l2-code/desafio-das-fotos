@@ -238,8 +238,11 @@ para a mesma pessoa poder voltar de outro celular.
 - [x] **Vídeo conferido** em 04/12 com um vídeo real: a chave `76647426` nos
   metadados marca vídeo. Live Photos do iPhone (chave `146008172`) contam como
   foto, e uma foto comum de outra conta também saiu certa.
-- [ ] **Tirar as fotos e o vídeo de teste do álbum** antes do evento (somem do app
-  na leitura seguinte).
+- [x] **Cadastros zerados** em 04/12/2026 às 15h05, pelo painel (7 cadastros de
+  teste, 14 desafios marcados). Jogo aberto, ranking em zero.
+- [ ] **Álbum com 1 foto** postada às 13h15 por "Patricia". Se for teste, tirar do
+  álbum: some do app na leitura seguinte. Se ficar, conta para a sede dela
+  quando ela se cadastrar.
 - [ ] **Ordem do álbum.** Deixar o álbum em "Adicionadas recentemente" no Google
   Fotos, para a leitura sempre pegar as novas.
 - [ ] **App antigo no ar.** Arquivar a implantação do Apps Script, ou trocar a
