@@ -178,7 +178,7 @@ unset($_SESSION['msg']);
     <div class="card"><b><?= count($rk['top']) ?></b><span class="muted">pontuando</span></div>
     <div class="card"><b><?= $checks ?></b><span class="muted">desafios marcados</span></div>
     <?php foreach ($rk['cidades'] as $c): ?>
-      <div class="card"><b><?= (int) $c['pontos'] ?></b><span class="muted"><?= h(CIDADES[$c['cidade']]) ?> · <?= (int) $c['jogadores'] ?> pontuando</span></div>
+      <div class="card"><b><?= number_format((float) $c['pct'], 1, ',', '.') ?>%</b><span class="muted"><?= h(CIDADES[$c['cidade']]) ?> · <?= number_format((int) $c['pontos'], 0, ',', '.') ?> pts · <?= (int) $c['pessoas'] ?> cadastrados · <?= (int) $c['jogadores'] ?> pontuando</span></div>
     <?php endforeach; ?>
   </div>
 

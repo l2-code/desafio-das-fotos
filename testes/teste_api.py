@@ -95,6 +95,16 @@ chk(s == 200 and len(rk['top']) == 2 and rk['participantes'] == 2 and rk['top'][
 chk('email' not in json.dumps(rk) and 'token' not in json.dumps(rk), 'ranking sem email nem token')
 chk(sum(c['pontos'] for c in rk['cidades']) == sum(p['pontos'] for p in rk['top'])
     and rk['cidades'][0]['cidade'] == 'pelotas', 'cidades somam')
+# sedes: % dos pontos possiveis = pontos / (cadastrados x 275), recalculada a cada cadastro
+chk(rk['teto'] == 275 and all(abs(c['pct'] - (100 * c['pontos'] / (c['pessoas'] * 275) if c['pessoas'] else 0)) <= 0.051
+                              for c in rk['cidades']), 'sede: % dos pontos possiveis')
+api('cadastrar', {'email': 'cid@exemplo.com', 'nome': 'Cid', 'cidade': 'pelotas'})
+s, rk2 = api('ranking')
+c1, c2 = ({c['cidade']: c for c in x['cidades']} for x in (rk, rk2))
+chk(c2['pelotas']['pessoas'] == 2 and c2['pelotas']['jogadores'] == 1 and c2['pelotas']['pontos'] == c1['pelotas']['pontos']
+    and abs(c2['pelotas']['pct'] - c1['pelotas']['pct'] / 2) <= 0.1, 'cadastro novo sem pontos ja divide a sede')
+medias = [c['pontos'] / c['pessoas'] if c['pessoas'] else 0 for c in rk2['cidades']]
+chk(medias == sorted(medias, reverse=True) and rk2['participantes'] == 3, 'sedes ordenadas pela media')
 s, r = api('me'); chk(s == 405, 'me sem POST')
 
 # album: feed e contagens (o conteudo depende do album lido; aqui so o formato)

@@ -126,7 +126,9 @@ ol.rank { padding: 0; margin: 0; display: grid; gap: 6px; }
 .stats div:first-child b { color: var(--teal); }
 .stats .mono { font-size: 10px; }
 .stats-nota { font-size: 12px; color: var(--muted); margin: -6px 0 14px; }
-.city-card .midia { display: block; margin-top: 2px; }
+.city-card .linha, .city-card .midia { display: block; }
+.city-card .midia { margin-top: 2px; }
+.regra { margin: 2px 0 10px; font-size: 11px; opacity: .75; }
 
 /* feed do album */
 .feed { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 -12px 14px; }

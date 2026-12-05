@@ -20,8 +20,13 @@ apagado do servidor.
 4. A pessoa posta a foto no álbum (botão da câmera) e marca o desafio. Os pontos
    são somados no servidor.
 5. Quem completa todos ganha mais 3 desafios surpresa, até o conjunto acabar.
-6. O ranking mostra as pessoas com mais pontos e a soma de cada sede, e se
-   atualiza sozinho a cada 30 s.
+6. O ranking mostra as pessoas com mais pontos e a disputa das sedes, e se
+   atualiza sozinho a cada 30 s. A sede é medida pela média, para a maior não
+   ganhar só pelo tamanho: **% = pontos da sede ÷ (cadastrados da sede × pontos
+   possíveis por pessoa)**. Os pontos possíveis são a soma dos desafios ativos
+   (hoje 275). Cada cadastro novo entra na conta da sede na hora, mesmo antes de
+   pontuar, então quem se cadastra e não joga puxa a média da sede para baixo.
+   O card mostra a %, os pontos e os cadastrados; o ranking de pessoas não muda.
 7. A aba Feed mostra as fotos e vídeos do álbum, dos mais novos para os mais
    antigos, com o nome e a sede de quem postou e filtro por sede. A contagem de
    fotos e vídeos aparece ao lado dos pontos, nos Desafios (da pessoa) e no
@@ -110,7 +115,7 @@ como `{"error": "mensagem"}` com o status HTTP correspondente.
 | `cadastrar` | `{email, nome, cidade}` | Token, quantos desafios foram sorteados e o estado. Repetir com o mesmo e-mail devolve o perfil que já existe |
 | `me` | `{token}` | Estado: participante, pontos, desafios, quantos faltam liberar, se o jogo está aberto, o link do álbum e as fotos e vídeos da pessoa |
 | `check` | `{token, desafio, feito}` | Estado e os desafios liberados agora. 403 com o jogo encerrado, 404 se o desafio não é da pessoa |
-| `ranking` (GET) | | Top de pessoas, pontos, fotos e vídeos por sede, total de participantes, se está aberto e os totais do álbum |
+| `ranking` (GET) | | Top de pessoas; por sede, `pct` (ordem do ranking), `pontos`, `pessoas` (cadastrados), `jogadores` (pontuando), fotos e vídeos; `teto` (pontos possíveis por pessoa), total de participantes, se está aberto e os totais do álbum |
 | `feed` (GET) | `?c=<sede>&de=<n>` | 48 itens a partir do `de`: imagem, se é vídeo, autor, sede e link no Google Fotos; `mais` se há outra página |
 
 O token (32 caracteres hexadecimais) fica no `localStorage` do celular. Um

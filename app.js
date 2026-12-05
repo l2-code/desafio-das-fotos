@@ -16,6 +16,8 @@
   const ABAS = ["desafios", "feed", "ranking"];
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   const midia = (f, v) => `${plural(f, "foto", "fotos")} · ${plural(v, "vídeo", "vídeos")}`;
+  const num = (n) => Number(n || 0).toLocaleString("pt-BR");
+  const pct = (n) => `${Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
   // tamanho das imagens do Google Fotos vai no fim da URL; "-c" corta quadrado
   const img = (url, px, quadrado) => `${url}=w${px}-h${px}${quadrado ? "-c" : ""}`;
   const checkSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>`;
@@ -245,17 +247,19 @@
     if (state.tab !== "ranking") return;
     const el = $("#view"), r = state.ranking;
     if (!r) { el.innerHTML = `<div class="section-head"><h2>Ranking</h2></div><div class="empty">Carregando…</div>`; return; }
-    const max = Math.max(1, ...r.cidades.map((c) => c.pontos));
+    // sedes: % dos pontos possiveis pelos cadastrados de cada uma (o servidor ja manda ordenado)
+    const max = Math.max(0.1, ...r.cidades.map((c) => c.pct || 0));
     const lider = r.cidades[0]?.pontos > 0 ? r.cidades[0].cidade : null;
     const cmap = Object.fromEntries(r.cidades.map((c) => [c.cidade, c]));
     const lista = state.rankCity ? r.top.filter((p) => p.cidade === state.rankCity) : r.top;
     const meId = state.view?.participante?.id;
     el.innerHTML = `
       <div class="section-head"><h2>${r.aberto ? "Ranking" : "Ranking final"}</h2><span class="mono">${r.participantes} participante${r.participantes === 1 ? "" : "s"}</span></div>
-      <p class="mono" style="margin:0 0 10px">Disputa das cidades</p>
-      <div class="cities-board">${Object.keys(CIDADES).map((k) => { const c = cmap[k] || { pontos: 0, jogadores: 0, fotos: 0, videos: 0 };
+      <p class="mono" style="margin:0">Disputa das cidades</p>
+      <p class="mono regra">% = pontos ÷ (cadastrados × ${r.teto || 0})</p>
+      <div class="cities-board">${Object.keys(CIDADES).map((k) => { const c = cmap[k] || { pct: 0, pontos: 0, pessoas: 0, fotos: 0, videos: 0 };
         return `<div class="city-card c-${k} ${lider === k ? "lead" : ""}"><span class="chip"><span class="dot"></span>${CIDADES[k]}</span>
-          <div class="n">${c.pontos}</div><span class="mono">${c.jogadores} pontuando</span><span class="mono midia">${midia(c.fotos || 0, c.videos || 0)}</span><span class="bar" style="width:${(c.pontos / max) * 100}%"></span></div>`; }).join("")}</div>
+          <div class="n">${pct(c.pct || 0)}</div><span class="mono linha">${num(c.pontos)} pts</span><span class="mono linha">${plural(c.pessoas || 0, "cadastrado", "cadastrados")}</span><span class="mono midia">${midia(c.fotos || 0, c.videos || 0)}</span><span class="bar" style="width:${((c.pct || 0) / max) * 100}%"></span></div>`; }).join("")}</div>
       <div class="tabs-city" id="r-cities"><button data-c="" aria-pressed="${!state.rankCity}">Geral</button>
         ${Object.entries(CIDADES).map(([k, n]) => `<button data-c="${k}" aria-pressed="${state.rankCity === k}">${n}</button>`).join("")}</div>
       ${lista.length ? `<ol class="rank">${lista.map((p, i) => `<li class="${p.id === meId ? "me" : ""}"><span class="pos">${i + 1}</span>

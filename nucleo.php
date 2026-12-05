@@ -371,26 +371,37 @@ function placar(PDO $db, bool $com_email = false): array
 function ranking(PDO $db): array
 {
     $todos = placar($db);
+    // Disputa das sedes com peso pelo tamanho: pontos da sede / (cadastrados da sede x pontos
+    // possiveis por pessoa). Cada cadastro novo entra na conta da sede na hora, pontuando ou nao.
+    $teto = (int) $db->query('SELECT COALESCE(SUM(pontos), 0) FROM desafios WHERE ativo = 1')->fetchColumn();
     $cidades = [];
     foreach (CIDADES as $k => $_) {
-        $cidades[$k] = ['cidade' => $k, 'pontos' => 0, 'jogadores' => 0, 'fotos' => 0, 'videos' => 0];
+        $cidades[$k] = ['cidade' => $k, 'pct' => 0.0, 'pontos' => 0, 'pessoas' => 0, 'jogadores' => 0, 'fotos' => 0, 'videos' => 0];
     }
     $top = [];
     foreach ($todos as $p) {
-        if (isset($cidades[$p['cidade']])) {
-            $cidades[$p['cidade']]['fotos'] += $p['fotos'];
-            $cidades[$p['cidade']]['videos'] += $p['videos'];
+        if ($p['pontos'] > 0) {
+            $top[] = $p;
         }
-        if ($p['pontos'] <= 0) {
+        if (!isset($cidades[$p['cidade']])) {
             continue;
         }
-        $top[] = $p;
-        if (isset($cidades[$p['cidade']])) {
-            $cidades[$p['cidade']]['pontos'] += $p['pontos'];
-            $cidades[$p['cidade']]['jogadores']++;
+        $c = &$cidades[$p['cidade']];
+        $c['pessoas']++;
+        $c['fotos'] += $p['fotos'];
+        $c['videos'] += $p['videos'];
+        if ($p['pontos'] > 0) {
+            $c['pontos'] += $p['pontos'];
+            $c['jogadores']++;
         }
+        unset($c);
     }
+    foreach ($cidades as &$c) {
+        $c['pct'] = $c['pessoas'] && $teto ? round(100 * $c['pontos'] / ($c['pessoas'] * $teto), 1) : 0.0;
+    }
+    unset($c);
     $cidades = array_values($cidades);
-    usort($cidades, fn ($a, $b) => $b['pontos'] <=> $a['pontos']);
-    return ['top' => $top, 'cidades' => $cidades, 'participantes' => count($todos), 'aberto' => aberto($db), 'album' => album_totais($db)];
+    // ordena pela media exata (produto cruzado, sem arredondar); empate fica com mais pontos
+    usort($cidades, fn ($a, $b) => ($b['pontos'] * $a['pessoas'] <=> $a['pontos'] * $b['pessoas']) ?: $b['pontos'] <=> $a['pontos']);
+    return ['top' => $top, 'cidades' => $cidades, 'teto' => $teto, 'participantes' => count($todos), 'aberto' => aberto($db), 'album' => album_totais($db)];
 }
