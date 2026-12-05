@@ -107,7 +107,7 @@ fotos contadas logo depois de se cadastrar). No painel dá para ligar um perfil
 | `.htaccess` | Bloqueia `nucleo.php`, `desafios.php` e `album.php` e define o cache |
 | `logo.svg` | Logo da L2 |
 | `dev/` | Para rodar localmente: `rodar.sh`, `router.php`, `config.exemplo.php` |
-| `testes/` | `teste_api.py` (ponta a ponta), `carga.py` (60 pessoas ao mesmo tempo), `teste_album.php` (vínculo, contagens e feed) e `album_exemplo.php` (álbum falso no formato do Google) |
+| `testes/` | `teste_api.py` (ponta a ponta), `carga.py` (60 pessoas ao mesmo tempo), `simulacao.py` (o evento inteiro: 15/10/20 pessoas por sede, rodízio e pontuação máxima), `teste_album.php` (vínculo, contagens e feed) e `album_exemplo.php` (álbum falso no formato do Google) |
 | `deploy/publicar.py` | Envio por FTPS e comparação com o servidor |
 
 ## API
@@ -190,6 +190,16 @@ python3 testes/teste_api.py
 
 ```bash
 python3 testes/carga.py
+```
+
+A simulação do evento cadastra 15 pessoas em Pelotas, 10 em Porto Alegre e 20
+em São Paulo, mostra quando os desafios começam a se repetir em cada sede e
+joga até acabar o conjunto, conferindo que todo mundo chega ao teto de pontos.
+Só roda em localhost e precisa de banco vazio a cada execução (reinicie o
+servidor). Com `--paralelo 10`, faz os cadastros 10 ao mesmo tempo:
+
+```bash
+python3 testes/simulacao.py
 ```
 
 Os testes do álbum rodam sem servidor, com banco temporário:
