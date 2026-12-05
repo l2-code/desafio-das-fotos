@@ -5,7 +5,7 @@
 :root {
   --bg: #171b21; --panel: #242a33; --line: #323a46; --muted: #8a909b; --text: #f2f3f4; --body: #c7ccd3;
   --teal: #27e5bf; --amber: #ffb547;
-  --pelotas: #27e5bf; --poa: #f2f3f4; --sp: #9d6bff; --online: #ffb547;
+  --pelotas: #27e5bf; --poa: #f2f3f4; --sp: #9d6bff;
   --radius: 14px; --safe-b: env(safe-area-inset-bottom, 0px);
   --display: "Neue Machina", "Arial Black", system-ui, sans-serif;
   --sans: "Circular Air Pro", "Helvetica Neue", system-ui, -apple-system, sans-serif;
@@ -34,7 +34,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 800; letter-spacing: -0.0
 label.lbl { display: block; margin: 18px 0 8px; font-size: 14px; color: var(--body); }
 .link-btn { color: var(--teal); text-decoration: underline; font-size: inherit; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--teal)); display: inline-block; flex: none; }
-.c-pelotas { --c: var(--pelotas); } .c-poa { --c: var(--poa); } .c-sp { --c: var(--sp); } .c-online { --c: var(--online); }
+.c-pelotas { --c: var(--pelotas); } .c-poa { --c: var(--poa); } .c-sp { --c: var(--sp); }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-family: var(--mono);
   text-transform: uppercase; letter-spacing: .04em; background: rgba(255,255,255,.06); color: var(--body); white-space: nowrap; }
 
@@ -88,6 +88,7 @@ main.view { padding: 16px 16px calc(110px + var(--safe-b)); max-width: 640px; ma
 .task[disabled] { cursor: default; }
 .task.done { opacity: .62; }
 .task.new { border-color: var(--teal); }
+.task.obrig:not(.done) { border-color: rgba(39,229,191,.45); }
 .task .emoji { width: 52px; height: 52px; border-radius: 12px; background: rgba(39,229,191,.1); display: grid; place-items: center; font-size: 26px; }
 .task .t { display: block; font-weight: 700; font-size: 16px; line-height: 1.25; }
 .task .d { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
@@ -101,8 +102,10 @@ main.view { padding: 16px 16px calc(110px + var(--safe-b)); max-width: 640px; ma
 .foot { text-align: center; margin-top: 24px; font-size: 12px; color: var(--muted); }
 
 /* ranking */
-.cities-board { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px; }
-.city-card { padding: 14px; border-radius: var(--radius); background: var(--panel); position: relative; overflow: hidden; }
+.cities-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; }
+.city-card { padding: 12px 10px; border-radius: var(--radius); background: var(--panel); position: relative; overflow: hidden; min-width: 0; }
+.city-card .chip { max-width: 100%; font-size: 10px; padding: 3px 8px 3px 7px; gap: 5px; line-height: 1.25; white-space: normal; border-radius: 10px; }
+.city-card .mono { font-size: 10px; }
 .city-card .n { font-family: var(--display); font-weight: 800; font-size: 28px; margin-top: 6px; }
 .city-card .bar { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--c); }
 .city-card.lead { outline: 1.5px solid var(--c); }

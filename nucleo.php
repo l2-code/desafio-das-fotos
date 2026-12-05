@@ -3,8 +3,8 @@
 // Usado por api.php e admin.php. Nao tem saida propria.
 declare(strict_types=1);
 
-const CIDADES = ['pelotas' => 'Pelotas', 'poa' => 'Porto Alegre', 'sp' => 'São Paulo', 'online' => 'Online'];
-const SORTEIO_INICIAL = 7;  // desafios sorteados no cadastro
+const CIDADES = ['pelotas' => 'Pelotas', 'poa' => 'Porto Alegre', 'sp' => 'São Paulo'];
+const SORTEIO_INICIAL = 7;  // desafios no cadastro, contando os obrigatorios
 const LIBERA_MAIS = 3;      // liberados quando todos os atuais estiverem feitos
 const ALBUM_URL = 'https://photos.app.goo.gl/Uz1s3aPCuBYN3SEs8';
 
@@ -113,6 +113,18 @@ function db(): PDO
             PRAGMA user_version = 2;
         "));
     }
+    if ($versao < 3) {
+        // desafio obrigatorio: aparece para todos, no topo, fora do sorteio.
+        // Confere de novo dentro da trava: outro acesso pode ter migrado antes.
+        transacao($db, function () use ($db) {
+            if ((int) $db->query('PRAGMA user_version')->fetchColumn() >= 3) {
+                return;
+            }
+            $db->exec("ALTER TABLE desafios ADD COLUMN obrigatorio INTEGER NOT NULL DEFAULT 0");
+            $db->exec("DELETE FROM config WHERE chave = 'desafios_versao'");
+            $db->exec('PRAGMA user_version = 3');
+        });
+    }
     sincronizar_desafios($db);
     return $db;
 }
@@ -161,11 +173,12 @@ function sincronizar_desafios(PDO $db): void
     $lista = require $arq;
     transacao($db, function () use ($db, $lista, $versao) {
         $db->exec('UPDATE desafios SET ativo = 0');
-        $ins = $db->prepare('INSERT OR IGNORE INTO desafios (id, emoji, titulo, descricao, pontos, ativo) VALUES (?, ?, ?, ?, ?, 1)');
-        $upd = $db->prepare('UPDATE desafios SET emoji = ?, titulo = ?, descricao = ?, pontos = ?, ativo = 1 WHERE id = ?');
+        $ins = $db->prepare('INSERT OR IGNORE INTO desafios (id, emoji, titulo, descricao, pontos, obrigatorio, ativo) VALUES (?, ?, ?, ?, ?, ?, 1)');
+        $upd = $db->prepare('UPDATE desafios SET emoji = ?, titulo = ?, descricao = ?, pontos = ?, obrigatorio = ?, ativo = 1 WHERE id = ?');
         foreach ($lista as $d) {
-            $ins->execute([(int) $d['id'], $d['emoji'], $d['titulo'], $d['descricao'], (int) $d['pontos']]);
-            $upd->execute([$d['emoji'], $d['titulo'], $d['descricao'], (int) $d['pontos'], (int) $d['id']]);
+            $obrig = empty($d['obrigatorio']) ? 0 : 1;
+            $ins->execute([(int) $d['id'], $d['emoji'], $d['titulo'], $d['descricao'], (int) $d['pontos'], $obrig]);
+            $upd->execute([$d['emoji'], $d['titulo'], $d['descricao'], (int) $d['pontos'], $obrig, (int) $d['id']]);
         }
         set_config($db, 'desafios_versao', $versao);
     });
@@ -270,14 +283,43 @@ function participante_por_token(PDO $db, $token): array
     return $st->fetch() ?: erro('Sua sessão acabou. Entre de novo com seu e-mail.', 401);
 }
 
-/** Sorteia ate $n desafios ativos que a pessoa ainda nao tem. Devolve os novos. */
+/** Da a pessoa os desafios obrigatorios ativos que ela ainda nao tem (ordem 0: topo da lista). */
+function dar_obrigatorios(PDO $db, string $pid): array
+{
+    $st = $db->prepare('SELECT id, emoji, titulo, descricao, pontos, obrigatorio FROM desafios
+        WHERE ativo = 1 AND obrigatorio = 1 AND id NOT IN (SELECT desafio_id FROM sorteados WHERE participante_id = ?)
+        ORDER BY id');
+    $st->execute([$pid]);
+    $novos = $st->fetchAll();
+    $ins = $db->prepare('INSERT INTO sorteados (participante_id, desafio_id, ordem, lote) VALUES (?, ?, 0, 0)');
+    foreach ($novos as $d) {
+        $ins->execute([$pid, (int) $d['id']]);
+    }
+    return array_map('formatar_desafio', $novos);
+}
+
+/**
+ * Sorteia ate $n desafios (fora os obrigatorios) que a pessoa ainda nao tem, em rodizio pela
+ * sede dela: sai primeiro o que menos saiu na sede, entao um desafio so se repete na sede depois
+ * que todos ja sairam la. Entre os empatados, a escolha e aleatoria. Roda dentro de transacao(),
+ * entao dois cadastros ao mesmo tempo nao leem a mesma contagem. Devolve os novos.
+ */
 function sortear(PDO $db, string $pid, int $n, int $lote): array
 {
-    $st = $db->prepare('SELECT id, emoji, titulo, descricao, pontos FROM desafios
-        WHERE ativo = 1 AND id NOT IN (SELECT desafio_id FROM sorteados WHERE participante_id = ?)');
-    $st->execute([$pid]);
+    if ($n <= 0) {
+        return [];
+    }
+    $st = $db->prepare('SELECT d.id, d.emoji, d.titulo, d.descricao, d.pontos, d.obrigatorio,
+            (SELECT COUNT(*) FROM sorteados s JOIN participantes p ON p.id = s.participante_id
+              WHERE s.desafio_id = d.id AND p.cidade = (SELECT cidade FROM participantes WHERE id = ?)) AS na_sede
+        FROM desafios d
+        WHERE d.ativo = 1 AND d.obrigatorio = 0
+          AND d.id NOT IN (SELECT desafio_id FROM sorteados WHERE participante_id = ?)');
+    $st->execute([$pid, $pid]);
     $livres = $st->fetchAll();
     shuffle($livres);
+    // usort e estavel no PHP 8: entre os empatados fica a ordem embaralhada acima
+    usort($livres, fn ($a, $b) => (int) $a['na_sede'] <=> (int) $b['na_sede']);
     $novos = array_slice($livres, 0, $n);
 
     $st = $db->prepare('SELECT COALESCE(MAX(ordem), 0) FROM sorteados WHERE participante_id = ?');
@@ -293,15 +335,17 @@ function sortear(PDO $db, string $pid, int $n, int $lote): array
 /** Quando todos os desafios atuais estao feitos, libera mais (ate acabar o conjunto). */
 function liberar_se_preciso(PDO $db, string $pid): array
 {
+    // quem se cadastrou antes de um obrigatorio existir ganha ele agora, no topo
+    $obrig = dar_obrigatorios($db, $pid);
     $st = $db->prepare('SELECT COUNT(*) AS total, COUNT(feito_em) AS feitos, COALESCE(MAX(lote), 0) AS lote
         FROM sorteados WHERE participante_id = ?');
     $st->execute([$pid]);
     $r = $st->fetch();
     if ((int) $r['feitos'] < (int) $r['total']) {
-        return [];
+        return $obrig;
     }
     $n = (int) $r['total'] === 0 ? SORTEIO_INICIAL : LIBERA_MAIS;
-    return sortear($db, $pid, $n, (int) $r['lote'] + 1);
+    return array_merge($obrig, sortear($db, $pid, $n, (int) $r['lote'] + 1));
 }
 
 function formatar_desafio(array $d): array
@@ -312,15 +356,16 @@ function formatar_desafio(array $d): array
         'titulo' => $d['titulo'],
         'descricao' => $d['descricao'],
         'pontos' => (int) $d['pontos'],
+        'obrigatorio' => !empty($d['obrigatorio']),
     ];
 }
 
 /** Tudo o que a tela de desafios precisa de uma pessoa. */
 function estado(PDO $db, array $p): array
 {
-    $st = $db->prepare('SELECT d.id, d.emoji, d.titulo, d.descricao, d.pontos, s.feito_em IS NOT NULL AS feito
+    $st = $db->prepare('SELECT d.id, d.emoji, d.titulo, d.descricao, d.pontos, d.obrigatorio, s.feito_em IS NOT NULL AS feito
         FROM sorteados s JOIN desafios d ON d.id = s.desafio_id
-        WHERE s.participante_id = ? ORDER BY s.ordem');
+        WHERE s.participante_id = ? ORDER BY d.obrigatorio DESC, s.ordem');
     $st->execute([$p['id']]);
     $lista = [];
     $pontos = 0;
@@ -330,7 +375,7 @@ function estado(PDO $db, array $p): array
         $lista[] = $item;
     }
     $st = $db->prepare('SELECT COUNT(*) FROM desafios
-        WHERE ativo = 1 AND id NOT IN (SELECT desafio_id FROM sorteados WHERE participante_id = ?)');
+        WHERE ativo = 1 AND obrigatorio = 0 AND id NOT IN (SELECT desafio_id FROM sorteados WHERE participante_id = ?)');
     $st->execute([$p['id']]);
     return [
         'participante' => ['id' => $p['id'], 'nome' => $p['nome'], 'cidade' => $p['cidade']],

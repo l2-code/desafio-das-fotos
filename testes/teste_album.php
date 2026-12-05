@@ -40,7 +40,7 @@ chk($nota('Marcos Silva', 'Pedro', 'pedro@exemplo.com') < 0.3, 'pessoas diferent
 $db = db();
 $ins = $db->prepare('INSERT INTO participantes (id, email, token, nome, cidade) VALUES (?, ?, ?, ?, ?)');
 foreach ([['p1', 'ana.souza@exemplo.com', 'Ana', 'pelotas'], ['p2', 'leonardo.lima@exemplo.com', 'Leo', 'poa'],
-          ['p3', 'grocha@exemplo.com', 'Gabi Rocha', 'sp'], ['p4', 'bia@exemplo.com', 'Bia', 'online']] as [$id, $email, $nome, $cidade]) {
+          ['p3', 'grocha@exemplo.com', 'Gabi Rocha', 'sp'], ['p4', 'bia@exemplo.com', 'Bia', 'sp']] as [$id, $email, $nome, $cidade]) {
     $ins->execute([$id, $email, bin2hex(random_bytes(16)), $nome, $cidade]);
 }
 chk(album_sincronizar($db, true) === null, 'le o album de exemplo');
@@ -58,7 +58,7 @@ chk(($m['p2']['fotos'] ?? 0) === 1 && ($m['p3']['fotos'] ?? 0) === 1 && !isset($
 $t = album_totais($db);
 chk($t['fotos'] === 5 && $t['videos'] === 1 && $t['sem_vinculo'] === 2, 'totais do album');
 $cid = array_column(ranking($db)['cidades'], null, 'cidade');
-chk($cid['pelotas']['fotos'] === 1 && $cid['pelotas']['videos'] === 1 && $cid['poa']['fotos'] === 1 && $cid['online']['fotos'] === 0, 'contagem por sede');
+chk($cid['pelotas']['fotos'] === 1 && $cid['pelotas']['videos'] === 1 && $cid['poa']['fotos'] === 1 && $cid['sp']['fotos'] === 1 && !isset($cid['online']), 'contagem por sede (sem Online)');
 $p1 = $db->query("SELECT * FROM participantes WHERE id = 'p1'")->fetch();
 chk(estado($db, $p1)['midias'] === ['fotos' => 1, 'videos' => 1], 'estado traz as midias da pessoa');
 

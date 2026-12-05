@@ -39,7 +39,7 @@ def api(a, body=None):
 
 
 def pessoa(i):
-    cidade = random.choice(['pelotas', 'poa', 'sp', 'online'])
+    cidade = random.choice(['pelotas', 'poa', 'sp'])
     r = api('cadastrar', {'email': f'p{i}@carga.test', 'nome': f'Pessoa {i}', 'cidade': cidade})
     return r['token'], [d['id'] for d in r['desafios']]
 

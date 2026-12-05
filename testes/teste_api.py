@@ -16,6 +16,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+# o conjunto de desafios sai do proprio desafios.php (total e soma dos pontos)
+_LINHAS = [l for l in open(os.path.join(os.path.dirname(__file__), '..', 'desafios.php'), encoding='utf-8') if "'pontos' =>" in l]
+_PONTOS = [int(re.search(r"'pontos' => (\d+)", l).group(1)) for l in _LINHAS]
+OBRIG = [int(re.search(r"'id' => (\d+)", l).group(1)) for l in _LINHAS if "'obrigatorio' => true" in l]
+TOTAL, TETO, SORTEAVEIS = len(_PONTOS), sum(_PONTOS), len(_PONTOS) - len(OBRIG)
 B = (sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8032/fotos-encontro-2026/').rstrip('/') + '/'
 # O mod_security da HostGator recusa (406) requisicoes sem cara de navegador.
 CABECALHOS = [('User-Agent', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36'),
@@ -63,9 +68,12 @@ s, r = api('entrar', {'email': ' Ana.Teste@Exemplo.com '}); chk(s == 200 and r =
 s, r = api('entrar', {'email': 'nao-e-email'}); chk(s == 400 and 'e-mail' in r['error'], 'email invalido')
 s, r = api('cadastrar', {'email': 'ana.teste@exemplo.com', 'nome': 'A', 'cidade': 'pelotas'}); chk(s == 400, 'nome curto')
 s, r = api('cadastrar', {'email': 'ana.teste@exemplo.com', 'nome': 'Ana', 'cidade': 'xx'}); chk(s == 400, 'cidade invalida')
+s, r = api('cadastrar', {'email': 'ana.teste@exemplo.com', 'nome': 'Ana', 'cidade': 'online'}); chk(s == 400, 'sem sede Online')
 s, r = api('cadastrar', {'email': 'ana.teste@exemplo.com', 'nome': '  Ana   Teste ', 'cidade': 'pelotas'})
 chk(s == 200 and r['novos'] == 7 and len(r['desafios']) == 7 and r['pontos'] == 0 and r['libera'] == 3, 'cadastro sorteia 7')
 chk(r['participante']['nome'] == 'Ana Teste', 'nome normalizado')
+chk(OBRIG and [d['id'] for d in r['desafios'][:len(OBRIG)]] == OBRIG and all(d['obrigatorio'] for d in r['desafios'][:len(OBRIG)])
+    and not any(d['obrigatorio'] for d in r['desafios'][len(OBRIG):]), 'obrigatorio no topo, o resto sorteado')
 tok = r['token']
 ids = [d['id'] for d in r['desafios']]
 s, r2 = api('cadastrar', {'email': 'ANA.TESTE@exemplo.com', 'nome': 'Outra', 'cidade': 'sp'})
@@ -83,7 +91,7 @@ for d in ids[:6]:
 chk(r['pontos'] == pts and not r['liberados'], '6 marcados, sem liberar')
 s, r = api('check', {'token': tok, 'desafio': ids[0], 'feito': True}); chk(r['pontos'] == pts, 'marcar de novo nao soma')
 s, r = api('check', {'token': tok, 'desafio': ids[6], 'feito': True})
-chk(len(r['liberados']) == 3 and len(r['desafios']) == 10 and r['libera'] == 0, '7o check libera +3 e conjunto acaba')
+chk(len(r['liberados']) == 3 and len(r['desafios']) == 10 and r['libera'] == min(3, SORTEAVEIS - 9), '7o check libera +3')
 s, r = api('check', {'token': tok, 'desafio': ids[1], 'feito': False})
 chk(not r['liberados'] and len(r['desafios']) == 10, 'desmarcar nao tira liberados')
 
@@ -95,8 +103,8 @@ chk(s == 200 and len(rk['top']) == 2 and rk['participantes'] == 2 and rk['top'][
 chk('email' not in json.dumps(rk) and 'token' not in json.dumps(rk), 'ranking sem email nem token')
 chk(sum(c['pontos'] for c in rk['cidades']) == sum(p['pontos'] for p in rk['top'])
     and rk['cidades'][0]['cidade'] == 'pelotas', 'cidades somam')
-# sedes: % dos pontos possiveis = pontos / (cadastrados x 275), recalculada a cada cadastro
-chk(rk['teto'] == 275 and all(abs(c['pct'] - (100 * c['pontos'] / (c['pessoas'] * 275) if c['pessoas'] else 0)) <= 0.051
+# sedes: % dos pontos possiveis = pontos / (cadastrados x TETO), recalculada a cada cadastro
+chk(rk['teto'] == TETO and all(abs(c['pct'] - (100 * c['pontos'] / (c['pessoas'] * TETO) if c['pessoas'] else 0)) <= 0.051
                               for c in rk['cidades']), 'sede: % dos pontos possiveis')
 api('cadastrar', {'email': 'cid@exemplo.com', 'nome': 'Cid', 'cidade': 'pelotas'})
 s, rk2 = api('ranking')
@@ -140,6 +148,20 @@ s, rk = api('ranking'); chk(rk['aberto'] is False, 'csrf falso nao reabre')
 op.open(B + 'admin.php', urllib.parse.urlencode({'csrf': csrf, 'acao': 'abrir'}).encode())
 csv = op.open(B + 'admin.php?csv=1').read().decode('utf-8-sig')
 chk(csv.startswith('posicao;nome;email') and 'Ana Teste' in csv, 'csv')
+
+# rodizio por sede: um desafio so se repete na sede depois que todos ja sairam nela.
+# Porto Alegre esta vazia ate aqui; cada cadastro leva len(OBRIG) obrigatorios + o resto sorteado.
+por_pessoa = 7 - len(OBRIG)
+cheias, vistos = SORTEAVEIS // por_pessoa, []
+for i in range(cheias):
+    s, r = api('cadastrar', {'email': f'rodizio{i}@exemplo.com', 'nome': f'Rodizio {i}', 'cidade': 'poa'})
+    vistos += [d['id'] for d in r['desafios'] if not d['obrigatorio']]
+chk(len(vistos) == len(set(vistos)) == cheias * por_pessoa, f'rodizio: {len(vistos)} sorteios na sede sem repetir')
+s, r = api('cadastrar', {'email': 'rodizio-ultimo@exemplo.com', 'nome': 'Rodizio Ultimo', 'cidade': 'poa'})
+ids_ultimo = {d['id'] for d in r['desafios'] if not d['obrigatorio']}
+chk(len(ids_ultimo - set(vistos)) == SORTEAVEIS - len(vistos), 'rodizio: quem vem depois leva primeiro os que ainda nao sairam na sede')
+s, r = api('cadastrar', {'email': 'outra-sede@exemplo.com', 'nome': 'Outra Sede', 'cidade': 'sp'})
+chk(len(r['desafios']) == 7, 'outra sede tem rodizio proprio')
 
 print(f'{ok} ok, {len(falhas)} falhas')
 sys.exit(1 if falhas else 0)

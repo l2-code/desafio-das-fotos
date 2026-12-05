@@ -53,7 +53,9 @@ try {
                 $p = ['id' => bin2hex(random_bytes(5)), 'token' => bin2hex(random_bytes(16)), 'nome' => $nome, 'cidade' => $cidade];
                 $db->prepare('INSERT INTO participantes (id, email, token, nome, cidade) VALUES (?, ?, ?, ?, ?)')
                     ->execute([$p['id'], $email, $p['token'], $nome, $cidade]);
-                $novos = count(sortear($db, $p['id'], SORTEIO_INICIAL, 1));
+                // obrigatorios no topo, e o resto do sorteio inicial em rodizio pela sede
+                $obrig = dar_obrigatorios($db, $p['id']);
+                $novos = count($obrig) + count(sortear($db, $p['id'], SORTEIO_INICIAL - count($obrig), 1));
                 return $p;
             });
             if ($novos) {

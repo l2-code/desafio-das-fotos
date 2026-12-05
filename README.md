@@ -1,8 +1,8 @@
 # Desafio das Fotos · Encontro L2
 
 Web app da gincana de fotos do Encontro L2 de 05/12/2026, que acontece ao mesmo
-tempo em Pelotas, Porto Alegre, São Paulo e online. Cada pessoa entra com o
-e-mail, recebe desafios sorteados, posta as fotos no álbum compartilhado do
+tempo em Pelotas, Porto Alegre e São Paulo (o Online saiu da gincana em
+05/12). Cada pessoa entra com o e-mail, recebe desafios sorteados, posta as fotos no álbum compartilhado do
 Google Fotos, marca o que já fez e acompanha o ranking de pessoas e de sedes. A
 aba Feed mostra o que foi postado no álbum, e cada pessoa e cada sede vê quantas
 fotos e vídeos postou.
@@ -15,8 +15,14 @@ apagado do servidor.
 
 1. A pessoa digita o e-mail. Se já tem cadastro, entra direto no perfil dela.
 2. Se é nova, diz como quer ser chamada e escolhe a sede. Um link com
-   `?c=pelotas`, `poa`, `sp` ou `online` já deixa a sede marcada.
-3. O servidor sorteia 7 desafios do conjunto em `desafios.php`.
+   `?c=pelotas`, `poa` ou `sp` já deixa a sede marcada.
+3. A pessoa recebe 7 desafios de `desafios.php`: o obrigatório ("Tire uma foto
+   sua no evento"), que todo mundo tem e fica sempre no topo da lista, e 6
+   sorteados em **rodízio pela sede**: sai primeiro o desafio que menos saiu na
+   sede da pessoa, então um desafio só se repete na sede depois que todos já
+   saíram lá; entre os empatados, a escolha é aleatória. Cada sede tem o seu
+   rodízio. Quem se cadastrou antes de o obrigatório existir ganha ele ao abrir
+   o app.
 4. A pessoa posta a foto no álbum (botão da câmera) e marca o desafio. Os pontos
    são somados no servidor.
 5. Quem completa todos ganha mais 3 desafios surpresa, até o conjunto acabar.
@@ -24,7 +30,7 @@ apagado do servidor.
    atualiza sozinho a cada 30 s. A sede é medida pela média, para a maior não
    ganhar só pelo tamanho: **% = pontos da sede ÷ (cadastrados da sede × pontos
    possíveis por pessoa)**. Os pontos possíveis são a soma dos desafios ativos
-   (hoje 275). Cada cadastro novo entra na conta da sede na hora, mesmo antes de
+   (hoje 1.225, com 51 desafios). Cada cadastro novo entra na conta da sede na hora, mesmo antes de
    pontuar, então quem se cadastra e não joga puxa a média da sede para baixo.
    O card mostra a %, os pontos e os cadastrados; o ranking de pessoas não muda.
 7. A aba Feed mostra as fotos e vídeos do álbum, dos mais novos para os mais
@@ -233,10 +239,10 @@ para a mesma pessoa poder voltar de outro celular.
 
 ## Pendências
 
-- [ ] **Lista de desafios incompleta.** `desafios.php` tem só os 10 desafios
-  que apareciam no app antigo; a lista inteira está no Apps Script. Com 10,
-  todo mundo termina com os mesmos (7 sorteados e 3 liberados). Para completar,
-  acrescente linhas com ids novos e reenvie só `desafios.php`.
+- [x] **Lista de desafios do evento** entrou em 05/12: 51 desafios em quatro
+  grupos (Momentos do evento, Pessoas, Divertidos, Vídeo curto), 1.225 pontos
+  ao todo. Quatro do app antigo continuaram com o mesmo id e o texto novo (2, 3,
+  6 e 7); os outros seis saíram do sorteio, mas quem já os tinha continua com eles.
 - [x] **Formato das fotos conferido** em 04/12 com duas fotos reais: quem postou
   (`item[6]`), data de entrada no álbum (`item[5]`), tamanho e link lidos certo,
   e o vínculo automático ligou as fotos ao cadastro.

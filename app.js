@@ -1,7 +1,7 @@
 // Desafio das Fotos · Encontro L2. Conversa com api.php (mesma pasta).
 (() => {
   "use strict";
-  const CIDADES = { pelotas: "Pelotas", poa: "Porto Alegre", sp: "São Paulo", online: "Online" };
+  const CIDADES = { pelotas: "Pelotas", poa: "Porto Alegre", sp: "São Paulo" };
   const CHAVE = "l2-encontro-token";
   const POLL_MS = 30000; // com a leitura do album a cada 30 s no servidor, foto nova aparece em ate 1 min
   const $ = (s, el = document) => el.querySelector(s);
@@ -167,7 +167,8 @@
     if (!v) { el.innerHTML = `<div class="empty">Carregando seus desafios…</div>`; return; }
     const list = v.desafios, feitos = list.filter((c) => c.feito).length, pend = list.length - feitos;
     const cidade = CIDADES[v.participante.cidade] || v.participante.cidade;
-    const sorted = [...list].sort((a, b) => a.feito - b.feito);
+    // obrigatorio sempre no topo; depois os que faltam e, por ultimo, os feitos
+    const sorted = [...list].sort((a, b) => (b.obrigatorio - a.obrigatorio) || (a.feito - b.feito));
     const m = v.midias || { fotos: 0, videos: 0 };
     let linha;
     if (!v.aberto) linha = "";
@@ -186,7 +187,7 @@
       <div class="progress"><i style="width:${list.length ? (feitos / list.length) * 100 : 0}%"></i></div>
       <p class="mono" style="margin:0 0 14px">${linha}</p>
       <div class="tasks">${sorted.map((c) => `
-        <button class="task ${c.feito ? "done" : ""} ${state.fresh.includes(c.id) ? "new" : ""}" data-id="${c.id}" aria-pressed="${c.feito}" ${v.aberto ? "" : "disabled"}>
+        <button class="task ${c.feito ? "done" : ""} ${c.obrigatorio ? "obrig" : ""} ${state.fresh.includes(c.id) ? "new" : ""}" data-id="${c.id}" aria-pressed="${c.feito}" ${v.aberto ? "" : "disabled"}>
           <span class="emoji" aria-hidden="true">${esc(c.emoji)}</span>
           <span><span class="t">${esc(c.titulo)}</span><span class="d">${esc(c.descricao)}</span></span>
           <span class="right"><span class="check">${checkSvg}</span><span class="pts">+${c.pontos}</span></span>
